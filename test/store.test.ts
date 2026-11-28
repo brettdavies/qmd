@@ -4104,6 +4104,9 @@ describe("orphaned vector row probes", () => {
         exec: (sql: string) => db.exec(sql),
         loadExtension: (path: string) => db.loadExtension(path),
         close: () => db.close(),
+        get inTransaction() {
+          return db.inTransaction;
+        },
       };
       previewCleanup(recording);
       expect(cleanupOrphanedVectors(recording)).toBe(2);
