@@ -1828,9 +1828,13 @@ qmd serve --backend rkllama --rkllama-url http://localhost:8080
 # On each client (no local models needed, no compilation)
 QMD_REMOTE_URL=http://your-host:7832 qmd query "how does auth work"
 
-# Or per-command
-qmd query --remote-url http://your-host:7832 "search terms"
+# Or per-command, for a server on this machine
+qmd query --remote-url http://127.0.0.1:7832 "search terms"
 ```
+
+`--remote-url` accepts only a loopback address (`localhost`, `127.0.0.0/8` or `[::1]`). A command line can come from an
+agent, and the server receives every query and the text it reranks, so a server on another host is set with
+`QMD_REMOTE_URL`.
 
 ### Server Endpoints
 

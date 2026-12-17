@@ -7,9 +7,11 @@
  * backend (qmd talking to a model provider).
  *
  * Usage:
- *   qmd query "search terms" --remote-url http://192.168.6.123:7832
+ *   QMD_REMOTE_URL=http://192.168.6.123:7832 qmd query "search terms"
+ *   qmd query "search terms" --remote-url http://127.0.0.1:7832
  */
 
+import { isLoopbackHostname } from "./mcp/origin-guard.js";
 import type {
   LLM,
   EmbedOptions,
@@ -32,6 +34,22 @@ export interface RemoteQMDConfig {
   serverUrl: string;
   /** Request timeout in ms (default: 300 000 — 5 minutes, generous for CPU-only ARM SBCs) */
   timeoutMs?: number;
+}
+
+/**
+ * Whether `--remote-url` may name this server: an http(s) URL on a loopback
+ * host. A command line can come from an agent following injected text, and the
+ * server receives every query and the chunk text sent for reranking, so the
+ * flag reaches only this machine. QMD_REMOTE_URL, which the user sets, names
+ * any other host.
+ */
+export function isLoopbackServerUrl(serverUrl: string): boolean {
+  try {
+    const url = new URL(serverUrl);
+    return (url.protocol === "http:" || url.protocol === "https:") && isLoopbackHostname(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

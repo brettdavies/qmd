@@ -129,7 +129,7 @@ import { hasVectorIndex, storedEmbedding } from "../vec-layout.js";
 import { RemoteEmbedder, isRemoteEmbedModel } from "../remote-embed.js";
 import { JevReranker, isJevModel } from "../jev.js";
 import { disposeDefaultLlamaCpp, getDefaultLlamaCpp, setDefaultLlamaCpp, setDefaultLLM, LlamaCpp, withLLMSession, pullModels, DEFAULT_MODEL_CACHE_DIR, DEFAULT_EMBED_MODEL_URI, DEFAULT_GENERATE_MODEL_URI, DEFAULT_RERANK_MODEL_URI, resolveEmbedModel, resolveGenerateModel, resolveRerankModel, resolveModels, inspectGgufFile, isDarwinMetalMitigationActive } from "../llm.js";
-import { RemoteQMD } from "../remote-qmd.js";
+import { RemoteQMD, isLoopbackServerUrl } from "../remote-qmd.js";
 import { startServer } from "../serve.js";
 import {
   formatSearchResults,
@@ -3506,7 +3506,7 @@ function parseCLI() {
       port: { type: "string" },
       host: { type: "string" },
       // Remote model server options
-      "remote-url": { type: "string" },  // URL of a qmd serve instance (e.g. http://host:7832)
+      "remote-url": { type: "string" },  // URL of a qmd serve on a loopback host (e.g. http://127.0.0.1:7832)
       bind: { type: "string" },    // Bind address for qmd serve (default: 0.0.0.0)
       backend: { type: "string" }, // Backend for qmd serve: "local" or "ollama"
       "backend-url": { type: "string" }, // URL of Ollama-compatible server
@@ -4037,8 +4037,8 @@ function showHelp(): void {
   console.log("  qmd serve [--port 7832] [--bind 0.0.0.0]  - Start model server (local backend)");
   console.log("  qmd serve --backend ollama                - Use Ollama-compatible server");
   console.log("  qmd serve --backend ollama --backend-url http://host:11434");
-  console.log("  qmd query --remote-url http://host:7832 <q>  - Use remote models instead of local");
-  console.log("  QMD_REMOTE_URL=http://host:7832 qmd query <q> - Same via env var");
+  console.log("  qmd query --remote-url http://127.0.0.1:7832 <q> - Use a qmd serve on this machine");
+  console.log("  QMD_REMOTE_URL=http://host:7832 qmd query <q>    - Use a qmd serve on any host");
   console.log("");
   console.log("Query syntax (qmd query):");
   console.log("  QMD queries are either a single expand query (no prefix) or a multi-line");
@@ -4781,7 +4781,13 @@ if (isMain) {
   }
 
   // Configure remote model server if --remote-url is set or QMD_REMOTE_URL env var
-  const remoteUrl = (cli.values["remote-url"] as string) || process.env.QMD_REMOTE_URL;
+  const remoteUrlFlag = cli.values["remote-url"] as string | undefined;
+  if (remoteUrlFlag && cli.command !== "serve" && !isLoopbackServerUrl(remoteUrlFlag)) {
+    console.error(`--remote-url accepts only a qmd serve on this machine (localhost, 127.0.0.0/8 or [::1]), not ${remoteUrlFlag}`);
+    console.error("Set QMD_REMOTE_URL in the environment to use a server on another host.");
+    process.exit(1);
+  }
+  const remoteUrl = remoteUrlFlag || process.env.QMD_REMOTE_URL;
   if (remoteUrl && cli.command !== "serve") {
     // Reflect --remote-url into the environment so downstream lookups (e.g.
     // getStore's local-LlamaCpp guard, getDefaultLLM's auto-detect fallback)
